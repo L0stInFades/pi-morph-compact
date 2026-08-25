@@ -5,17 +5,25 @@ Use [Morph Compact](https://docs.morphllm.com/sdk/components/compact) instead of
 ## Install
 
 ```sh
-pi install git:github.com/L0stInFades/pi-morph-compact@v0.1.0
+pi install git:github.com/L0stInFades/pi-morph-compact@v0.2.0
 ```
 
-Set your own Morph API key and start Pi:
+Start Pi, then enter this command:
+
+```text
+/login morph-compact
+```
+
+Pi uses a masked prompt and saves the key in its user credential store. This works the same way on Windows, macOS, and Linux, and the key is not added to the conversation.
+
+Alternatively, set an environment variable before starting Pi:
 
 ```sh
 export MORPH_API_KEY="your-morph-api-key"
 pi
 ```
 
-Add the export to your shell profile if you want it to persist. On macOS, the extension also recognizes a Keychain generic password with service name `com.morphllm.pi-compact`.
+On macOS, the extension also recognizes a Keychain generic password with service name `com.morphllm.pi-compact`.
 
 ## Configuration
 

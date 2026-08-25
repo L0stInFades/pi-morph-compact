@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { createProvider, envApiKeyAuth } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, SessionEntry } from "@earendil-works/pi-coding-agent";
 
 const API_URL = "https://api.morphllm.com/v1/compact";
+const PROVIDER_ID = "morph-compact";
 const KEYCHAIN_SERVICE = "com.morphllm.pi-compact";
 const LINE_WIDTH = 2000;
 
@@ -147,9 +149,7 @@ export function parseCompressionRatio(value = process.env.MORPH_COMPACT_RATIO): 
 	return ratio;
 }
 
-function readApiKey(): string | undefined {
-	const fromEnv = process.env.MORPH_API_KEY?.trim();
-	if (fromEnv) return fromEnv;
+function readKeychainApiKey(): string | undefined {
 	if (process.platform !== "darwin") return undefined;
 	try {
 		return execFileSync(
@@ -160,6 +160,10 @@ function readApiKey(): string | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+function unsupportedModelStream(): never {
+	throw new Error("Morph Compact is a compactor, not a chat model");
 }
 
 function responseError(value: unknown): string | undefined {
@@ -252,15 +256,28 @@ function usageNotice(usage: MorphUsage): string {
 }
 
 export default function morphCompact(pi: ExtensionAPI) {
-	pi.on("session_before_compact", async (event, ctx) => {
-		const apiKey = readApiKey();
-		if (!apiKey) {
-			ctx.ui.notify("Morph Compact has no MORPH_API_KEY; using Pi fallback", "warning");
-			return;
-		}
+	pi.registerProvider(
+		createProvider({
+			id: PROVIDER_ID,
+			name: "Morph Compact",
+			auth: { apiKey: envApiKeyAuth("Morph API key", ["MORPH_API_KEY"]) },
+			models: [],
+			api: { stream: unsupportedModelStream, streamSimple: unsupportedModelStream },
+		}),
+	);
 
-		ctx.ui.setStatus("morph-compact", `Morph compacting ${event.preparation.tokensBefore.toLocaleString()} tokens…`);
+	pi.on("session_before_compact", async (event, ctx) => {
 		try {
+			const apiKey =
+				process.env.MORPH_API_KEY?.trim() ||
+				(await ctx.modelRegistry.getApiKeyForProvider(PROVIDER_ID))?.trim() ||
+				readKeychainApiKey();
+			if (!apiKey) {
+				ctx.ui.notify("Morph Compact has no API key; run /login morph-compact or use MORPH_API_KEY", "warning");
+				return;
+			}
+
+			ctx.ui.setStatus("morph-compact", `Morph compacting ${event.preparation.tokensBefore.toLocaleString()} tokens…`);
 			const messages = buildMorphMessages(
 				[...event.preparation.messagesToSummarize, ...event.preparation.turnPrefixMessages],
 				event.preparation.previousSummary,

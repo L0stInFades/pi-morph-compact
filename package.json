@@ -1,6 +1,6 @@
 {
 	"name": "pi-morph-compact",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Use Morph Compact for Pi session compaction",
 	"type": "module",
 	"license": "MIT",
@@ -15,6 +15,7 @@
 		"test": "node --test index.test.ts"
 	},
 	"peerDependencies": {
+		"@earendil-works/pi-ai": "*",
 		"@earendil-works/pi-coding-agent": "*"
 	},
 	"pi": {

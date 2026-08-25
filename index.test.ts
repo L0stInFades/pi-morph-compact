@@ -8,12 +8,15 @@ test("the Pi hook sends structured history to Morph and returns a cumulative com
 	const originalFetch = globalThis.fetch;
 	const originalKey = process.env.MORPH_API_KEY;
 	let handler: ((event: any, ctx: any) => Promise<any>) | undefined;
+	let provider: any;
 	let request: Record<string, any> | undefined;
+	let authorization: string | null = null;
 	const notifications: string[] = [];
 
-	process.env.MORPH_API_KEY = "test-key";
+	delete process.env.MORPH_API_KEY;
 	globalThis.fetch = (async (_url, init) => {
 		request = JSON.parse(String(init?.body));
+		authorization = new Headers(init?.headers).get("Authorization");
 		return new Response(
 			JSON.stringify({
 				model: "morph-compactor",
@@ -26,11 +29,27 @@ test("the Pi hook sends structured history to Morph and returns a cumulative com
 
 	try {
 		morphCompact({
+			registerProvider(value: any) {
+				provider = value;
+			},
 			on(name: string, fn: typeof handler) {
 				if (name === "session_before_compact") handler = fn;
 			},
 		} as any);
 		assert.ok(handler);
+		assert.equal(provider.id, "morph-compact");
+		assert.equal(provider.getModels().length, 0);
+		assert.equal(typeof provider.auth.apiKey?.login, "function");
+		assert.deepEqual(
+			await provider.auth.apiKey.login({
+				signal: new AbortController().signal,
+				async prompt(options: any) {
+					assert.equal(options.type, "secret");
+					return "saved-key";
+				},
+			}),
+			{ type: "api_key", key: "saved-key" },
+		);
 
 		const result = await handler(
 			{
@@ -63,6 +82,12 @@ test("the Pi hook sends structured history to Morph and returns a cumulative com
 				signal: new AbortController().signal,
 			},
 			{
+				modelRegistry: {
+					async getApiKeyForProvider(id: string) {
+						assert.equal(id, "morph-compact");
+						return "test-key";
+					},
+				},
 				ui: {
 					notify(message: string) {
 						notifications.push(message);
@@ -72,6 +97,7 @@ test("the Pi hook sends structured history to Morph and returns a cumulative com
 			},
 		);
 
+		assert.equal(authorization, "Bearer test-key");
 		assert.equal(request?.query, "Fix auth middleware");
 		assert.equal(request?.preserve_recent, 0);
 		assert.equal(request?.compression_ratio, 0.5);

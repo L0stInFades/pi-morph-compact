@@ -1,0 +1,25 @@
+{
+	"name": "pi-morph-compact",
+	"version": "0.1.0",
+	"description": "Use Morph Compact for Pi session compaction",
+	"type": "module",
+	"license": "MIT",
+	"repository": "github:L0stInFades/pi-morph-compact",
+	"keywords": [
+		"pi-package",
+		"pi-extension",
+		"morph",
+		"compaction"
+	],
+	"scripts": {
+		"test": "node --test index.test.ts"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*"
+	},
+	"pi": {
+		"extensions": [
+			"./index.ts"
+		]
+	}
+}
